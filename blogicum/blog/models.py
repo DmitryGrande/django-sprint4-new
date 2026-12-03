@@ -6,14 +6,21 @@ MAX_LENGTH = 256
 STR_LENGTH = 15
 
 
-class PublishedModel(models.Model):
-    is_published = models.BooleanField(
-        default=True,
-        verbose_name='Опубликовано',
-    )
+class CreatedAtModel(models.Model):
     created_at = models.DateTimeField(
         auto_now_add=True,
         verbose_name='Добавлено',
+    )
+
+    class Meta:
+        abstract = True
+
+
+class PublishedModel(CreatedAtModel):
+    is_published = models.BooleanField(
+        default=True,
+        verbose_name='Опубликовано',
+        help_text='Снимите галочку, чтобы скрыть публикацию.',
     )
 
     class Meta:
@@ -36,11 +43,6 @@ class Category(PublishedModel):
             'разрешены символы латиницы, цифры, дефис '
             'и подчёркивание.'
         ),
-    )
-    is_published = models.BooleanField(
-        default=True,
-        verbose_name='Опубликовано',
-        help_text='Снимите галочку, чтобы скрыть публикацию.',
     )
 
     class Meta:
@@ -113,7 +115,7 @@ class Post(PublishedModel):
         return self.title[:STR_LENGTH]
 
 
-class Comment(models.Model):
+class Comment(CreatedAtModel):
     post = models.ForeignKey(
         Post,
         on_delete=models.CASCADE,
@@ -127,10 +129,6 @@ class Comment(models.Model):
     )
     text = models.TextField(
         verbose_name='Текст комментария',
-    )
-    created_at = models.DateTimeField(
-        auto_now_add=True,
-        verbose_name='Дата и время создания',
     )
 
     class Meta:

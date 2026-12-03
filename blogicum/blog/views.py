@@ -1,26 +1,37 @@
-from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+
+from users.forms import ProfileForm
 
 from .forms import CommentForm, PostForm
 from .models import Category, Comment, Post
 from .utils import get_published_posts
 
 
+User = get_user_model()
 POSTS_BY_PAGE = 10
 
 
-def index(request):
-    posts = get_published_posts().annotate(
+def annotate_comment_count(posts):
+    return posts.annotate(
         comment_count=Count('comments')
     ).order_by('-pub_date')
 
-    page_obj = Paginator(posts, POSTS_BY_PAGE).get_page(
+
+def paginate_posts(request, posts):
+    return Paginator(posts, POSTS_BY_PAGE).get_page(
         request.GET.get('page')
     )
+
+
+def index(request):
+    posts = annotate_comment_count(get_published_posts())
+    page_obj = paginate_posts(request, posts)
     return render(
         request,
         'blog/index.html',
@@ -42,7 +53,6 @@ def post_detail(request, post_id):
     )
 
     if not is_author and not is_published:
-        from django.http import Http404
         raise Http404
 
     context = {
@@ -60,13 +70,11 @@ def category_posts(request, category_slug):
         is_published=True,
     )
 
-    posts = get_published_posts(category=category).annotate(
-        comment_count=Count('comments')
-    ).order_by('-pub_date')
-
-    page_obj = Paginator(posts, POSTS_BY_PAGE).get_page(
-        request.GET.get('page')
+    posts = annotate_comment_count(
+        get_published_posts(category=category)
     )
+    page_obj = paginate_posts(request, posts)
+
     return render(
         request,
         'blog/category.html',
@@ -199,23 +207,18 @@ def delete_post(request, post_id):
 
 
 def profile(request, username):
-    User = get_user_model()
     profile_user = get_object_or_404(User, username=username)
 
+    posts = get_published_posts(author=profile_user)
     if request.user == profile_user:
         posts = Post.objects.filter(author=profile_user)
-    else:
-        posts = get_published_posts(author=profile_user)
 
     posts = posts.select_related(
         'author', 'category', 'location'
-    ).annotate(
-        comment_count=Count('comments')
-    ).order_by('-pub_date')
-
-    page_obj = Paginator(posts, POSTS_BY_PAGE).get_page(
-        request.GET.get('page')
     )
+    posts = annotate_comment_count(posts)
+    page_obj = paginate_posts(request, posts)
+
     return render(
         request,
         'blog/profile.html',
@@ -228,8 +231,6 @@ def profile(request, username):
 
 @login_required
 def edit_profile(request):
-    from users.forms import ProfileForm
-
     form = ProfileForm(
         request.POST or None,
         instance=request.user,
