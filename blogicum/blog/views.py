@@ -1,32 +1,20 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
-from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from users.forms import ProfileForm
-
 from .forms import CommentForm, PostForm
 from .models import Category, Comment, Post
-from .utils import get_published_posts
+from .utils import (
+    annotate_comment_count,
+    get_published_posts,
+    paginate_posts,
+)
 
 
 User = get_user_model()
-POSTS_BY_PAGE = 10
-
-
-def annotate_comment_count(posts):
-    return posts.annotate(
-        comment_count=Count('comments')
-    ).order_by('-pub_date')
-
-
-def paginate_posts(request, posts):
-    return Paginator(posts, POSTS_BY_PAGE).get_page(
-        request.GET.get('page')
-    )
 
 
 def index(request):
